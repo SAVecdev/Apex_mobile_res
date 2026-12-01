@@ -11,6 +11,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -97,7 +98,7 @@ ARLCharacter::ARLCharacter(const FObjectInitializer& ObjectInitializer)
 	// El modelo de Tripo mide ~98 uu; escalado a ~176 uu (altura de la capsula).
 	CharacterMesh->SetRelativeScale3D(FVector(1.8f));
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Recruit(TEXT("/Game/Models/SK_Recruit/SK_Recruit.SK_Recruit"));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Recruit(TEXT("/Game/Models/SK_RecruitAnimated/SK_RecruitAnimated.SK_RecruitAnimated"));
 	if (Recruit.Succeeded())
 	{
 		CharacterMesh->SetSkeletalMesh(Recruit.Object);
@@ -131,6 +132,11 @@ void ARLCharacter::SetBodyLayout(bool bCrouched)
 void ARLCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		CharacterAnimator = UGameInstance::GetSubsystem<URLCharacterAnimator>(GetGameInstance());
+	}
 
 	RLVisuals::Paint(BodyMesh, FLinearColor(0.85f, 0.32f, 0.12f));
 	RLVisuals::Paint(HeadMesh, FLinearColor(0.9f, 0.75f, 0.6f));
@@ -719,6 +725,11 @@ void ARLCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdj
 void ARLCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (CharacterAnimator && IsAlive())
+	{
+		CharacterAnimator->Update(*this, ActiveAnimation);
+	}
 
 	if (IsLocallyControlled())
 	{

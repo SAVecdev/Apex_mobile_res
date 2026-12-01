@@ -434,10 +434,14 @@ void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, FVector_Net
 
 void ARLWeapon::MulticastShotFx_Implementation(FVector_NetQuantize Start, const TArray<FVector_NetQuantize>& Ends, const TArray<bool>& Impacts)
 {
-	const ARLCharacter* Char = GetOwnerCharacter();
+	ARLCharacter* Char = GetOwnerCharacter();
 	if (Char && Char->IsLocallyControlled())
 	{
 		return; // El tirador ya dibujo sus propios efectos.
+	}
+	if (Char)
+	{
+		Char->OnWeaponFired();
 	}
 	for (int32 i = 0; i < Ends.Num(); ++i)
 	{

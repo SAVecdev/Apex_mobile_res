@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "RLCharacterAnimator.h"
 #include "RLCharacter.generated.h"
 
 class UCameraComponent;
@@ -118,6 +119,9 @@ protected:
 	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bAim);
 
 private:
+	UPROPERTY(Transient) TObjectPtr<URLCharacterAnimator> CharacterAnimator;
+	ERLCharacterAnimation ActiveAnimation = ERLCharacterAnimation::None;
+
 	// Entrada mejorada creada en tiempo de ejecucion (sin assets).
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> InputContext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;

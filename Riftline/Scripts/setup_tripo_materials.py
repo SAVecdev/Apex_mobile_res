@@ -6,7 +6,14 @@ import unreal
 MATERIAL_FOLDER = "/Game/Materials"
 MODEL_ROOT = "/Game/Models"
 COVER_MODELS = ("SM_CargoContainer", "SM_HazardBarrier", "SM_SupplyPod")
-MODELS = ("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG", "SK_Recruit", "SM_VoltPistol") + COVER_MODELS
+MODELS = (
+    "SM_KestrelAR",
+    "SM_AnvilSG",
+    "SM_WaspSMG",
+    "SK_Recruit",
+    "SK_RecruitAnimated",
+    "SM_VoltPistol",
+) + COVER_MODELS
 
 assets = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
