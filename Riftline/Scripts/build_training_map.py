@@ -11,9 +11,11 @@ les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 if unreal.EditorAssetLibrary.does_asset_exist(MAP_PATH):
-    unreal.EditorAssetLibrary.delete_asset(MAP_PATH)
-
-if not les.new_level(MAP_PATH):
+    # Reutilizar el nivel existente: borrar y volver a crear el paquete falla mientras sigue en memoria.
+    if not les.load_level(MAP_PATH):
+        raise RuntimeError("No se pudo abrir el nivel " + MAP_PATH)
+    eas.destroy_actors(eas.get_all_level_actors())
+elif not les.new_level(MAP_PATH):
     raise RuntimeError("No se pudo crear el nivel " + MAP_PATH)
 
 CUBE = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cube.Cube")
@@ -106,6 +108,23 @@ for i in range(6):
     box("Escalon_%d" % (i + 1), (600 + i * 120, 1600, 20 + i * 20), (120, 400, 40 + i * 40), folder="Parkour")
 for i in range(4):
     box("Pilar_%d" % (i + 1), (1500 + i * 380, 1600, 140), (220, 220, 280), folder="Parkour")
+
+# --- Expositor de armas (modelos de Tripo) sobre una mesa ---
+box("Mesa_Armas", (300, -250, 45), (120, 260, 90), folder="Expositor")
+for i, name in enumerate(("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG")):
+    mesh = unreal.EditorAssetLibrary.load_asset("/Game/Models/%s/%s" % (name, name))
+    if mesh:
+        shown = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(300, -350 + i * 100, 92), rot(yaw=90.0))
+        shown.set_actor_label("Expositor_" + name)
+        shown.set_folder_path("Expositor")
+        shown.static_mesh_component.set_static_mesh(mesh)
+        shown.set_actor_scale3d(unreal.Vector(0.6, 0.6, 0.6))
+
+# --- Maniqui: un personaje sin jugador para ver el modelo en tercera persona ---
+CHARACTER = unreal.load_class(None, "/Script/Riftline.RLCharacter")
+mannequin = eas.spawn_actor_from_class(CHARACTER, unreal.Vector(400, 250, 100), rot(yaw=200.0))
+mannequin.set_actor_label("Maniqui_Personaje")
+mannequin.set_folder_path("Munecos")
 
 if not les.save_current_level():
     raise RuntimeError("No se pudo guardar el nivel")

@@ -19,21 +19,21 @@ struct FRLWeaponStats
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 StartingReserve = 120;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ReloadTime = 2.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Range = 8000.f;
-	/** Dispersion en grados (semiangulo del cono). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HipSpread = 2.4f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float AdsSpread = 0.35f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MovingSpreadBonus = 1.5f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float AirSpreadBonus = 3.f;
-	/** Dispersion extra acumulada por disparo y velocidad de recuperacion (grados/s). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BloomPerShot = 0.25f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BloomMax = 2.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BloomRecovery = 6.f;
-	/** Retroceso en grados por disparo. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RecoilPitch = 0.45f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RecoilYaw = 0.18f;
+	/** Radio angular en grados del anillo de perdigones. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PelletSpreadDeg = 0.f;
+	/** Retroceso por disparo en grados: X = yaw, Y = pitch. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FVector2D> RecoilPattern;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RecoilRecoverySpeed = 12.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float AdsRecoilMultiplier = 0.8f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float AdsFov = 70.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor BodyColor = FLinearColor(0.08f, 0.09f, 0.1f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor AccentColor = FLinearColor(0.95f, 0.45f, 0.1f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString MeshPath;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector MeshScale = FVector::OneVector;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FRotator MeshRotation = FRotator::ZeroRotator;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector MeshOffset = FVector::ZeroVector;
+	/** Posicion de la boca en el espacio del arma, con la escala de la malla ya aplicada. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector MuzzleOffset = FVector::ZeroVector;
 };
 
 namespace RLWeapons

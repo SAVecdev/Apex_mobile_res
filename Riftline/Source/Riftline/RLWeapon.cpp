@@ -10,12 +10,44 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Math/RotationMatrix.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectGlobals.h"
 
 namespace
 {
+	constexpr float RecoilResetDelay = 0.25f;
+
+	TArray<FVector> BuildShotDirections(const FVector& Aim, const FRLWeaponStats& Stats)
+	{
+		const int32 PelletCount = FMath::Max(1, Stats.Pellets);
+		TArray<FVector> Directions;
+		Directions.Reserve(PelletCount);
+		Directions.Add(Aim);
+		if (PelletCount == 1)
+		{
+			return Directions;
+		}
+
+		const int32 RingCount = PelletCount - 1;
+		const FRotationMatrix AimBasis(Aim.Rotation());
+		const FVector Right = AimBasis.GetUnitAxis(EAxis::Y);
+		const FVector Up = AimBasis.GetUnitAxis(EAxis::Z);
+		const double Radius = FMath::DegreesToRadians(static_cast<double>(Stats.PelletSpreadDeg));
+		const FVector Forward = Aim * FMath::Cos(Radius);
+		const double RingRadius = FMath::Sin(Radius);
+		const double AngleStep = FMath::DegreesToRadians(360.0) / RingCount;
+		for (int32 Pellet = 0; Pellet < RingCount; ++Pellet)
+		{
+			const double Angle = Pellet * AngleStep;
+			const FVector Radial = Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
+			Directions.Add(Forward + Radial * RingRadius);
+		}
+		return Directions;
+	}
+
 	UStaticMeshComponent* MakeWeaponPart(AActor* Owner, USceneComponent* Parent, const TCHAR* Name, UStaticMesh* Mesh)
 	{
 		UStaticMeshComponent* Part = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
@@ -31,6 +63,8 @@ namespace
 ARLWeapon::ARLWeapon()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// La recuperacion se ejecuta despues de procesar la entrada de camara.
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	bReplicates = true;
 	SetReplicatingMovement(false);
 	bOnlyRelevantToOwner = false;
@@ -41,6 +75,7 @@ ARLWeapon::ARLWeapon()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	UStaticMesh* CubeMesh = Cube.Succeeded() ? Cube.Object : nullptr;
 
+	ModelMesh = MakeWeaponPart(this, Root, TEXT("ModelMesh"), nullptr);
 	BodyMesh = MakeWeaponPart(this, Root, TEXT("Body"), CubeMesh);
 	BarrelMesh = MakeWeaponPart(this, Root, TEXT("Barrel"), CubeMesh);
 	MagMesh = MakeWeaponPart(this, Root, TEXT("Mag"), CubeMesh);
@@ -94,16 +129,33 @@ void ARLWeapon::AttachToOwner()
 		if (USceneComponent* Anchor = Char->GetViewmodelRoot())
 		{
 			AttachToComponent(Anchor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-			// Modelo en primera persona compacto (las piezas se definen a escala 1).
-			Root->SetRelativeScale3D(FVector(0.45f));
+			// La malla importada usa su propia escala. Las piezas de respaldo se compactan juntas.
+			Root->SetRelativeScale3D(FVector(ModelMesh->GetStaticMesh() ? 1.f : 0.45f));
 		}
 	}
 }
 
 void ARLWeapon::ApplyVisuals()
 {
+	const FRLWeaponStats& Stats = GetStats();
+	UStaticMesh* Mesh = Stats.MeshPath.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Stats.MeshPath);
+	ModelMesh->SetStaticMesh(Mesh);
+	const bool bUseModelMesh = Mesh != nullptr;
+	BodyMesh->SetHiddenInGame(bUseModelMesh);
+	BarrelMesh->SetHiddenInGame(bUseModelMesh);
+	MagMesh->SetHiddenInGame(bUseModelMesh);
+	SightMesh->SetHiddenInGame(bUseModelMesh);
+
+	if (bUseModelMesh)
+	{
+		ModelMesh->SetRelativeLocationAndRotation(Stats.MeshOffset, Stats.MeshRotation);
+		ModelMesh->SetRelativeScale3D(Stats.MeshScale);
+		Muzzle->SetRelativeLocation(Stats.MuzzleOffset);
+		return;
+	}
+
 	// Proporciones distintas por arma para distinguirlas a simple vista.
-	const bool bShotgun = GetStats().Pellets > 1;
+	const bool bShotgun = Stats.Pellets > 1;
 	const bool bSmg = WeaponIndex == 2;
 	const float BodyLength = bShotgun ? 0.55f : (bSmg ? 0.34f : 0.46f);
 	const float BarrelLength = bShotgun ? 0.32f : (bSmg ? 0.14f : 0.26f);
@@ -125,7 +177,6 @@ void ARLWeapon::ApplyVisuals()
 
 	Muzzle->SetRelativeLocation(FVector(BodyFront + BarrelHalf * 2.f, 0.f, 2.f));
 
-	const FRLWeaponStats& Stats = GetStats();
 	RLVisuals::Paint(BodyMesh, Stats.BodyColor);
 	RLVisuals::Paint(BarrelMesh, Stats.BodyColor * 0.6f);
 	RLVisuals::Paint(MagMesh, Stats.AccentColor);
@@ -135,6 +186,7 @@ void ARLWeapon::ApplyVisuals()
 void ARLWeapon::OnRep_WeaponIndex()
 {
 	ApplyVisuals();
+	AttachToOwner();
 }
 
 void ARLWeapon::OnRep_Reloading()
@@ -152,6 +204,8 @@ void ARLWeapon::SetEquipped(bool bInEquipped)
 	if (!bEquipped)
 	{
 		StopFire();
+		AccumulatedRecoil = FVector2D::ZeroVector;
+		bManualLookSinceTick = false;
 		GetWorldTimerManager().ClearTimer(ReloadTimer);
 		GetWorldTimerManager().ClearTimer(ClientReloadSafetyTimer);
 		bReloading = false;
@@ -165,29 +219,20 @@ void ARLWeapon::SetEquipped(bool bInEquipped)
 float ARLWeapon::GetCurrentSpread() const
 {
 	const FRLWeaponStats& Stats = GetStats();
-	const ARLCharacter* Char = GetOwnerCharacter();
-	if (!Char)
+	return Stats.Pellets > 1 ? Stats.PelletSpreadDeg : 0.f;
+}
+
+void ARLWeapon::OnOwnerLookInput(const FVector2D& AppliedDelta)
+{
+	bManualLookSinceTick = true;
+	// Solo el movimiento contrario al retroceso compensa el acumulado.
+	const auto Compensate = [](double Recoil, double Look)
 	{
-		return Stats.HipSpread;
-	}
+		return FMath::Clamp(Recoil + Look, FMath::Min(Recoil, 0.0), FMath::Max(Recoil, 0.0));
+	};
 
-	const bool bAiming = Char->IsAiming();
-	float Spread = bAiming ? Stats.AdsSpread : Stats.HipSpread;
-
-	const float Speed = Char->GetVelocity().Size2D();
-	const float MoveFactor = FMath::Clamp(Speed / 600.f, 0.f, 1.f);
-	Spread += Stats.MovingSpreadBonus * MoveFactor * (bAiming ? 0.4f : 1.f);
-
-	if (Char->IsAirborne())
-	{
-		Spread += Stats.AirSpreadBonus;
-	}
-	else if (Char->bIsCrouched && !Char->IsSliding())
-	{
-		Spread *= 0.8f;
-	}
-
-	return Spread + Bloom;
+	AccumulatedRecoil.X = Compensate(AccumulatedRecoil.X, AppliedDelta.X);
+	AccumulatedRecoil.Y = Compensate(AccumulatedRecoil.Y, AppliedDelta.Y);
 }
 
 void ARLWeapon::StartFire()
@@ -243,15 +288,20 @@ void ARLWeapon::FireOnce()
 	}
 	if (Ammo <= 0)
 	{
-		StopFire();
+		GetWorldTimerManager().ClearTimer(AutoFireTimer);
 		StartReload();
 		return;
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastFireTime < GetFireInterval() - 0.005f)
+	const float TimeSinceLastShot = Now - LastFireTime;
+	if (TimeSinceLastShot < GetFireInterval() - 0.005f)
 	{
 		return;
+	}
+	if (TimeSinceLastShot > RecoilResetDelay)
+	{
+		ShotIndex = 0;
 	}
 	LastFireTime = Now;
 
@@ -260,16 +310,11 @@ void ARLWeapon::FireOnce()
 	FRotator EyeRotation;
 	Char->GetAimPoint(EyeLocation, EyeRotation);
 
-	const float SpreadRad = FMath::DegreesToRadians(GetCurrentSpread());
 	const FVector Aim = EyeRotation.Vector();
 	const FVector MuzzleLocation = Muzzle->GetComponentLocation();
 
-	TArray<FVector_NetQuantizeNormal> Directions;
-	for (int32 i = 0; i < FMath::Max(1, Stats.Pellets); ++i)
+	for (const FVector& Dir : BuildShotDirections(Aim, Stats))
 	{
-		const FVector Dir = SpreadRad > 0.f ? FMath::VRandCone(Aim, SpreadRad) : Aim;
-		Directions.Add(Dir);
-
 		FHitResult Hit;
 		const bool bHit = TraceShot(EyeLocation, Dir, Hit);
 		ARLShotFx::SpawnShot(GetWorld(), MuzzleLocation, Hit.ImpactPoint, bHit, Stats.AccentColor);
@@ -279,21 +324,20 @@ void ARLWeapon::FireOnce()
 	{
 		Ammo = FMath::Max(0, Ammo - 1);
 	}
-	Bloom = FMath::Min(Stats.BloomMax, Bloom + Stats.BloomPerShot);
-
-	const float YawKick = FMath::FRandRange(-Stats.RecoilYaw, Stats.RecoilYaw);
-	Char->AddRecoil(Stats.RecoilPitch * (Char->IsAiming() ? 0.7f : 1.f), YawKick);
 	Char->OnWeaponFired();
+	// En el host, validar la direccion antes de aplicar el retroceso local.
+	ServerFire(EyeLocation, Aim);
 
-	ServerFire(EyeLocation, Directions);
-
-	if (!Stats.bAutomatic)
+	if (!Stats.RecoilPattern.IsEmpty())
 	{
-		StopFire();
+		const FVector2D& Pattern = Stats.RecoilPattern[FMath::Min(ShotIndex, Stats.RecoilPattern.Num() - 1)];
+		const float Mult = Char->IsAiming() ? Stats.AdsRecoilMultiplier : 1.f;
+		AccumulatedRecoil += Char->AddRecoil(Pattern.Y * Mult, Pattern.X * Mult);
 	}
+	++ShotIndex;
 }
 
-void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, const TArray<FVector_NetQuantizeNormal>& Directions)
+void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, FVector_NetQuantizeNormal AimDirection)
 {
 	ARLCharacter* Char = GetOwnerCharacter();
 	if (!Char || !Char->IsAlive())
@@ -312,17 +356,24 @@ void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, const TArra
 		return;
 	}
 
-	const FRLWeaponStats& Stats = GetStats();
+	FVector ServerEye;
+	FRotator ServerAim;
+	Char->GetAimPoint(ServerEye, ServerAim);
+
+	// El cliente envia el eje central. El servidor genera el anillo a partir de ese eje.
+	const FVector Aim = FVector(AimDirection).GetSafeNormal();
+	const double MinAimDot = FMath::Cos(FMath::DegreesToRadians(10.0));
+	if (AimDirection.ContainsNaN() || Aim.IsNearlyZero() || FVector::DotProduct(Aim, ServerAim.Vector()) < MinAimDot)
+	{
+		RejectShot();
+		return;
+	}
 	if (!ConsumeServerShot(GetWorld()->GetTimeSeconds()))
 	{
 		RejectShot();
 		return;
 	}
 	Ammo = FMath::Max(0, Ammo - 1);
-
-	FVector ServerEye;
-	FRotator ServerAim;
-	Char->GetAimPoint(ServerEye, ServerAim);
 
 	// Aceptamos el origen del cliente (mas preciso con latencia) solo si esta cerca y sin paredes en medio.
 	FVector TraceStart = ServerEye;
@@ -336,9 +387,6 @@ void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, const TArra
 			TraceStart = Start;
 		}
 	}
-	const FVector ServerAimDir = ServerAim.Vector();
-	const float MaxAngleCos = FMath::Cos(FMath::DegreesToRadians(25.f));
-
 	struct FPendingHit
 	{
 		float Damage = 0.f;
@@ -349,15 +397,9 @@ void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, const TArra
 
 	TArray<FVector_NetQuantize> Ends;
 	TArray<bool> Impacts;
-	const int32 NumShots = FMath::Min(Directions.Num(), FMath::Max(1, Stats.Pellets));
-	for (int32 i = 0; i < NumShots; ++i)
+	const FRLWeaponStats& Stats = GetStats();
+	for (const FVector& Dir : BuildShotDirections(Aim, Stats))
 	{
-		const FVector Dir = FVector(Directions[i]).GetSafeNormal();
-		if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, ServerAimDir) < MaxAngleCos)
-		{
-			continue;
-		}
-
 		FHitResult Hit;
 		const bool bHit = TraceShot(TraceStart, Dir, Hit);
 		Ends.Add(Hit.ImpactPoint);
@@ -413,7 +455,7 @@ void ARLWeapon::StartReload()
 	{
 		return;
 	}
-	StopFire();
+	GetWorldTimerManager().ClearTimer(AutoFireTimer);
 
 	if (!HasAuthority())
 	{
@@ -485,11 +527,26 @@ void ARLWeapon::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastFireTime > GetFireInterval() * 1.5f)
+	ARLCharacter* Char = GetOwnerCharacter();
+	if (!Char || !Char->IsLocallyControlled() || !Char->IsAlive() || !bEquipped)
 	{
-		Bloom = FMath::FInterpConstantTo(Bloom, 0.f, DeltaSeconds, GetStats().BloomRecovery);
+		return;
 	}
+	if (ShotIndex > 0 && GetWorld()->GetTimeSeconds() - LastFireTime > RecoilResetDelay)
+	{
+		ShotIndex = 0;
+	}
+
+	const bool bHadManualLook = bManualLookSinceTick;
+	bManualLookSinceTick = false;
+	if (bTriggerHeld || bHadManualLook || AccumulatedRecoil.IsNearlyZero())
+	{
+		return;
+	}
+
+	const double MaxStep = GetStats().RecoilRecoverySpeed * DeltaSeconds;
+	const FVector2D Recovery = -AccumulatedRecoil.GetClampedToMaxSize(MaxStep);
+	AccumulatedRecoil += Char->AddRecoil(Recovery.Y, Recovery.X);
 }
 
 void ARLWeapon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

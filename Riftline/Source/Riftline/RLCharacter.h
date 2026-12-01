@@ -68,7 +68,8 @@ public:
 	void GetAimPoint(FVector& OutLocation, FRotator& OutRotation) const;
 
 	// --- Llamadas desde el arma ---
-	void AddRecoil(float PitchDegrees, float YawDegrees);
+	/** Devuelve el delta de camara aplicado (X = yaw, Y = pitch). */
+	FVector2D AddRecoil(double PitchDegrees, double YawDegrees);
 	void OnWeaponFired();
 
 	UFUNCTION(Client, Unreliable)
@@ -94,6 +95,7 @@ protected:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> ViewmodelRoot;
+	// Hitboxes de disparo y respaldo visual cuando falta la malla del personaje.
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BodyMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeadMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<URLHealthComponent> Health;
@@ -142,6 +144,7 @@ private:
 	void AddInputContextToPlayer();
 	void UpdateWeaponVisibility();
 	void UpdateCameraAndViewmodel(float DeltaSeconds);
+	FVector2D ApplyLookDelta(const FVector2D& DeltaDegrees);
 	void HandleDeath(AController* Killer);
 	void ApplyDeadState();
 

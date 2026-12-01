@@ -9,8 +9,10 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -28,7 +30,6 @@ namespace
 	constexpr float StandingHalfHeight = 88.f;
 	constexpr float StandingEyeZ = 68.f;
 	constexpr float CrouchedEyeZ = 34.f;
-	// El arma se dibuja a escala 0.45 (ver ARLWeapon::AttachToOwner); la mira queda ~3.4 cm sobre su raiz.
 	const FVector HipViewmodel(40.f, 14.f, -14.f);
 	const FVector AdsViewmodel(32.f, 0.f, -3.8f);
 	const FVector SprintViewmodel(36.f, 10.f, -18.f);
@@ -88,8 +89,21 @@ ARLCharacter::ARLCharacter(const FObjectInitializer& ObjectInitializer)
 	MakeHitboxOnly(HeadMesh);
 	HeadMesh->ComponentTags.Add(TEXT("Head"));
 
-	GetMesh()->SetVisibility(false);
-	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	USkeletalMeshComponent* CharacterMesh = GetMesh();
+	CharacterMesh->SetOwnerNoSee(true);
+	CharacterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CharacterMesh->SetGenerateOverlapEvents(false);
+	CharacterMesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -StandingHalfHeight), FRotator(0.f, -90.f, 0.f));
+	// El modelo de Tripo mide ~98 uu; escalado a ~176 uu (altura de la capsula).
+	CharacterMesh->SetRelativeScale3D(FVector(1.8f));
+
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Recruit(TEXT("/Game/Models/SK_Recruit/SK_Recruit.SK_Recruit"));
+	if (Recruit.Succeeded())
+	{
+		CharacterMesh->SetSkeletalMesh(Recruit.Object);
+		BodyMesh->SetHiddenInGame(true);
+		HeadMesh->SetHiddenInGame(true);
+	}
 
 	Health = CreateDefaultSubobject<URLHealthComponent>(TEXT("Health"));
 
@@ -313,15 +327,29 @@ void ARLCharacter::MoveInput(const FVector2D& Axis)
 
 void ARLCharacter::LookInput(const FVector2D& DeltaDegrees)
 {
+	const FVector2D AppliedDelta = ApplyLookDelta(DeltaDegrees);
+	if (IsLocallyControlled() && !DeltaDegrees.IsNearlyZero())
+	{
+		if (ARLWeapon* Weapon = GetCurrentWeapon())
+		{
+			Weapon->OnOwnerLookInput(AppliedDelta);
+		}
+	}
+}
+
+FVector2D ARLCharacter::ApplyLookDelta(const FVector2D& DeltaDegrees)
+{
 	if (!Controller)
 	{
-		return;
+		return FVector2D::ZeroVector;
 	}
-	FRotator Rotation = Controller->GetControlRotation();
-	Rotation.Yaw = FRotator::NormalizeAxis(Rotation.Yaw + DeltaDegrees.X);
-	Rotation.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Rotation.Pitch) + DeltaDegrees.Y, -88.f, 88.f);
-	Rotation.Roll = 0.f;
+	const FRotator Previous = Controller->GetControlRotation().GetNormalized();
+	const FRotator Rotation(
+		FMath::Clamp(Previous.Pitch + DeltaDegrees.Y, -88.0, 88.0),
+		FRotator::NormalizeAxis(Previous.Yaw + DeltaDegrees.X),
+		0.0);
 	Controller->SetControlRotation(Rotation);
+	return FVector2D(FRotator::NormalizeAxis(Rotation.Yaw - Previous.Yaw), Rotation.Pitch - Previous.Pitch);
 }
 
 void ARLCharacter::SetSprintHeld(bool bHeld)
@@ -582,11 +610,10 @@ void ARLCharacter::GetAimPoint(FVector& OutLocation, FRotator& OutRotation) cons
 	if (IsLocallyControlled())
 	{
 		OutLocation = Camera->GetComponentLocation();
+		OutRotation = GetViewRotation();
+		return;
 	}
-	else
-	{
-		OutLocation = GetActorLocation() + FVector(0.f, 0.f, bIsCrouched ? CrouchedEyeZ : StandingEyeZ);
-	}
+	OutLocation = GetActorLocation() + FVector(0.f, 0.f, bIsCrouched ? CrouchedEyeZ : StandingEyeZ);
 	OutRotation = GetBaseAimRotation();
 }
 
@@ -594,12 +621,9 @@ void ARLCharacter::GetAimPoint(FVector& OutLocation, FRotator& OutRotation) cons
 // Combate
 // ---------------------------------------------------------------------------
 
-void ARLCharacter::AddRecoil(float PitchDegrees, float YawDegrees)
+FVector2D ARLCharacter::AddRecoil(double PitchDegrees, double YawDegrees)
 {
-	if (IsLocallyControlled())
-	{
-		LookInput(FVector2D(YawDegrees, PitchDegrees));
-	}
+	return IsLocallyControlled() ? ApplyLookDelta(FVector2D(YawDegrees, PitchDegrees)) : FVector2D::ZeroVector;
 }
 
 void ARLCharacter::OnWeaponFired()
@@ -660,6 +684,7 @@ void ARLCharacter::ApplyDeadState()
 	StopFire();
 	bIsAiming = false;
 	UpdateWeaponVisibility();
+	GetMesh()->SetHiddenInGame(true);
 	BodyMesh->SetHiddenInGame(true);
 	HeadMesh->SetHiddenInGame(true);
 	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);

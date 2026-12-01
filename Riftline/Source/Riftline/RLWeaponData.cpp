@@ -19,12 +19,19 @@ namespace RLWeapons
 			W.MagazineSize = 24;
 			W.StartingReserve = 144;
 			W.ReloadTime = 2.1f;
-			W.HipSpread = 2.2f;
-			W.AdsSpread = 0.3f;
-			W.RecoilPitch = 0.42f;
-			W.RecoilYaw = 0.16f;
+			W.RecoilPattern.Init(FVector2D(0.0, 0.45), 6);
+			for (int32 Shot = 0; Shot < 8; ++Shot)
+			{
+				W.RecoilPattern.Emplace(0.18, 0.35);
+			}
+			W.RecoilPattern.Emplace(-0.22, 0.30);
+			W.RecoilRecoverySpeed = 12.f;
 			W.AdsFov = 68.f;
 			W.AccentColor = FLinearColor(0.95f, 0.45f, 0.1f);
+			W.MeshPath = TEXT("/Game/Models/SM_KestrelAR/SM_KestrelAR.SM_KestrelAR");
+			W.MeshScale = FVector(0.22f);
+			W.MeshOffset = FVector(0.f, 0.f, -5.6f); // pivote en la base: centrar en altura
+			W.MuzzleOffset = FVector(11.f, 0.f, 2.f);
 			Table.Add(W);
 		}
 
@@ -41,15 +48,15 @@ namespace RLWeapons
 			W.StartingReserve = 30;
 			W.ReloadTime = 2.6f;
 			W.Range = 2200.f;
-			W.HipSpread = 5.5f;
-			W.AdsSpread = 4.f;
-			W.MovingSpreadBonus = 0.5f;
-			W.AirSpreadBonus = 1.f;
-			W.BloomPerShot = 0.f;
-			W.RecoilPitch = 3.2f;
-			W.RecoilYaw = 0.6f;
+			W.PelletSpreadDeg = 3.f;
+			W.RecoilPattern.Emplace(0.3, 3.0);
+			W.RecoilRecoverySpeed = 20.f;
 			W.AdsFov = 80.f;
 			W.AccentColor = FLinearColor(0.15f, 0.75f, 0.85f);
+			W.MeshPath = TEXT("/Game/Models/SM_AnvilSG/SM_AnvilSG.SM_AnvilSG");
+			W.MeshScale = FVector(0.24f);
+			W.MeshOffset = FVector(0.f, 0.f, -3.7f);
+			W.MuzzleOffset = FVector(12.f, 0.f, 1.f);
 			Table.Add(W);
 		}
 
@@ -65,14 +72,18 @@ namespace RLWeapons
 			W.StartingReserve = 168;
 			W.ReloadTime = 1.7f;
 			W.Range = 4500.f;
-			W.HipSpread = 2.f;
-			W.AdsSpread = 0.6f;
-			W.MovingSpreadBonus = 0.6f;
-			W.BloomPerShot = 0.15f;
-			W.RecoilPitch = 0.3f;
-			W.RecoilYaw = 0.25f;
+			W.RecoilPattern.Reserve(W.MagazineSize);
+			for (int32 Shot = 0; Shot < W.MagazineSize; ++Shot)
+			{
+				W.RecoilPattern.Emplace(Shot % 2 == 0 ? 0.15 : -0.15, 0.30);
+			}
+			W.RecoilRecoverySpeed = 14.f;
 			W.AdsFov = 74.f;
 			W.AccentColor = FLinearColor(0.55f, 0.9f, 0.2f);
+			W.MeshPath = TEXT("/Game/Models/SM_WaspSMG/SM_WaspSMG.SM_WaspSMG");
+			W.MeshScale = FVector(0.19f);
+			W.MeshOffset = FVector(0.f, 0.f, -5.f);
+			W.MuzzleOffset = FVector(9.5f, 0.f, 1.5f);
 			Table.Add(W);
 		}
 
