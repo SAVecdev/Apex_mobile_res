@@ -1,6 +1,7 @@
 #include "RLPlayerController.h"
 
 #include "RLCharacter.h"
+#include "RLCharacterMovementComponent.h"
 
 #include "Components/InputComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -309,11 +310,25 @@ void ARLPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
+	ARLCharacter* Char = GetRLCharacter();
+	if (!Char)
+	{
+		return;
+	}
+
 	if (!MoveVector.IsNearlyZero())
 	{
-		if (ARLCharacter* Char = GetRLCharacter())
+		Char->MoveInput(MoveVector);
+	}
+
+	// Disparar o apuntar cancela el sprint; si el joystick sigue en la zona de sprint, se reanuda al terminar.
+	if (bTouchSprinting)
+	{
+		const URLCharacterMovementComponent* Move = Char->GetRLMovement();
+		const bool bFiring = IsButtonHeld(ERLTouchButton::Fire) || IsButtonHeld(ERLTouchButton::FireLeft);
+		if (Move && !Move->bWantsToSprint && !bFiring && !Char->IsAiming())
 		{
-			Char->MoveInput(MoveVector);
+			Char->SetSprintHeld(true);
 		}
 	}
 }

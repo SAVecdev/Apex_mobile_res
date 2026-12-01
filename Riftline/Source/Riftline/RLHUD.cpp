@@ -6,6 +6,7 @@
 #include "RLPlayerController.h"
 #include "RLWeapon.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -111,11 +112,15 @@ void ARLHUD::DrawCrosshair(const ARLCharacter* Char)
 
 	const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
 
-	// Convertir la dispersion angular a pixeles con el FOV actual.
-	const float Fov = PlayerOwner && PlayerOwner->PlayerCameraManager ? PlayerOwner->PlayerCameraManager->GetFOVAngle() : 90.f;
-	const float HalfFovRad = FMath::DegreesToRadians(Fov * 0.5f);
-	const float SpreadRad = FMath::DegreesToRadians(Weapon->GetCurrentSpread());
-	const float Gap = FMath::Max(4.f * Scale, (FMath::Tan(SpreadRad) / FMath::Tan(HalfFovRad)) * Canvas->ClipX * 0.5f);
+	// Proyectar un punto desviado por la dispersion: correcto con cualquier FOV y relacion de aspecto.
+	float Gap = 4.f * Scale;
+	if (const APlayerCameraManager* Cam = PlayerOwner ? PlayerOwner->PlayerCameraManager : nullptr)
+	{
+		const FRotator CamRot = Cam->GetCameraRotation();
+		const FVector Offset = CamRot.RotateVector(FRotator(0.f, Weapon->GetCurrentSpread(), 0.f).Vector());
+		const FVector Projected = Project(Cam->GetCameraLocation() + Offset * 1000.f, false);
+		Gap = FMath::Max(Gap, FMath::Abs(Projected.X - C.X));
+	}
 	const float Len = 9.f * Scale;
 	const float T = 2.f * Scale;
 

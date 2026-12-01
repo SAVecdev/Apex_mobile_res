@@ -39,8 +39,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Riftline|Mantle") float MantleReach = 70.f;
 	UPROPERTY(EditAnywhere, Category = "Riftline|Mantle") float MantleDuration = 0.32f;
 
-	// --- Estado de intencion (lo fija el personaje) ---
+	// --- Estado de intencion (lo fija el personaje; viaja en los flags del movimiento) ---
 	bool bWantsToSprint = false;
+	/** Salto mantenido. No usamos bPressedJump porque ACharacter lo limpia tras el primer movimiento. */
+	bool bWantsToClimb = false;
 
 	// --- Consultas ---
 	UFUNCTION(BlueprintPure, Category = "Riftline") bool IsSliding() const { return bIsSliding; }
@@ -71,15 +73,16 @@ private:
 	bool FindWallInFront(float Reach, FHitResult& OutHit) const;
 };
 
-/** Movimiento guardado con el flag de sprint (FLAG_Custom_0). */
+/** Movimiento guardado con los flags de sprint (FLAG_Custom_0) y trepar (FLAG_Custom_1). */
 class FSavedMove_RL : public FSavedMove_Character
 {
 public:
 	typedef FSavedMove_Character Super;
 
 	uint8 bSavedWantsToSprint : 1;
+	uint8 bSavedWantsToClimb : 1;
 
-	FSavedMove_RL() : bSavedWantsToSprint(0) {}
+	FSavedMove_RL() : bSavedWantsToSprint(0), bSavedWantsToClimb(0) {}
 
 	virtual void Clear() override;
 	virtual uint8 GetCompressedFlags() const override;

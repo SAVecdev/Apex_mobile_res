@@ -170,7 +170,7 @@ void URLCharacterMovementComponent::UpdateClimb(float DeltaSeconds)
 	}
 
 	bIsClimbing = false;
-	if (!IsFalling() || !CharacterOwner->bPressedJump || ClimbTimeLeft <= 0.f)
+	if (!IsFalling() || !bWantsToClimb || ClimbTimeLeft <= 0.f)
 	{
 		return;
 	}
@@ -285,6 +285,7 @@ void URLCharacterMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
 {
 	Super::UpdateFromCompressedFlags(Flags);
 	bWantsToSprint = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+	bWantsToClimb = (Flags & FSavedMove_Character::FLAG_Custom_1) != 0;
 }
 
 FNetworkPredictionData_Client* URLCharacterMovementComponent::GetPredictionData_Client() const
@@ -303,6 +304,7 @@ void FSavedMove_RL::Clear()
 {
 	Super::Clear();
 	bSavedWantsToSprint = 0;
+	bSavedWantsToClimb = 0;
 }
 
 uint8 FSavedMove_RL::GetCompressedFlags() const
@@ -312,13 +314,17 @@ uint8 FSavedMove_RL::GetCompressedFlags() const
 	{
 		Result |= FLAG_Custom_0;
 	}
+	if (bSavedWantsToClimb)
+	{
+		Result |= FLAG_Custom_1;
+	}
 	return Result;
 }
 
 bool FSavedMove_RL::CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* InCharacter, float MaxDelta) const
 {
 	const FSavedMove_RL* Other = static_cast<const FSavedMove_RL*>(NewMove.Get());
-	if (Other->bSavedWantsToSprint != bSavedWantsToSprint)
+	if (Other->bSavedWantsToSprint != bSavedWantsToSprint || Other->bSavedWantsToClimb != bSavedWantsToClimb)
 	{
 		return false;
 	}
@@ -331,6 +337,7 @@ void FSavedMove_RL::SetMoveFor(ACharacter* C, float InDeltaTime, FVector const& 
 	if (const URLCharacterMovementComponent* Move = Cast<URLCharacterMovementComponent>(C->GetCharacterMovement()))
 	{
 		bSavedWantsToSprint = Move->bWantsToSprint;
+		bSavedWantsToClimb = Move->bWantsToClimb;
 	}
 }
 
@@ -340,6 +347,7 @@ void FSavedMove_RL::PrepMoveFor(ACharacter* C)
 	if (URLCharacterMovementComponent* Move = Cast<URLCharacterMovementComponent>(C->GetCharacterMovement()))
 	{
 		Move->bWantsToSprint = bSavedWantsToSprint;
+		Move->bWantsToClimb = bSavedWantsToClimb;
 	}
 }
 

@@ -296,25 +296,46 @@ void ARLWeapon::FireOnce()
 void ARLWeapon::ServerFire_Implementation(FVector_NetQuantize Start, const TArray<FVector_NetQuantizeNormal>& Directions)
 {
 	ARLCharacter* Char = GetOwnerCharacter();
-	if (!Char || !Char->IsAlive() || bReloading || Ammo <= 0 || !bEquipped)
+	if (!Char || !Char->IsAlive())
 	{
 		return;
 	}
 
-	const FRLWeaponStats& Stats = GetStats();
-	const float Now = GetWorld()->GetTimeSeconds();
-	// Margen generoso por jitter de red; rechaza cadencias claramente imposibles.
-	if (Now - LastServerFireTime < GetFireInterval() * 0.7f)
+	// El cambio de arma viaja por el personaje y el disparo por el arma: pueden llegar en desorden.
+	if (!bEquipped)
 	{
+		Char->EquipWeaponAuthority(this);
+	}
+	if (bReloading || Ammo <= 0 || !bEquipped)
+	{
+		RejectShot();
 		return;
 	}
-	LastServerFireTime = Now;
+
+	const FRLWeaponStats& Stats = GetStats();
+	if (!ConsumeServerShot(GetWorld()->GetTimeSeconds()))
+	{
+		RejectShot();
+		return;
+	}
 	Ammo = FMath::Max(0, Ammo - 1);
 
 	FVector ServerEye;
 	FRotator ServerAim;
 	Char->GetAimPoint(ServerEye, ServerAim);
-	const FVector TraceStart = FVector::DistSquared(Start, ServerEye) < FMath::Square(200.f) ? FVector(Start) : ServerEye;
+
+	// Aceptamos el origen del cliente (mas preciso con latencia) solo si esta cerca y sin paredes en medio.
+	FVector TraceStart = ServerEye;
+	if (FVector::DistSquared(Start, ServerEye) < FMath::Square(200.f))
+	{
+		FCollisionQueryParams OcclusionParams(SCENE_QUERY_STAT(RLShotOrigin), false);
+		OcclusionParams.AddIgnoredActor(this);
+		OcclusionParams.AddIgnoredActor(Char);
+		if (!GetWorld()->LineTraceTestByChannel(ServerEye, Start, ECC_Visibility, OcclusionParams))
+		{
+			TraceStart = Start;
+		}
+	}
 	const FVector ServerAimDir = ServerAim.Vector();
 	const float MaxAngleCos = FMath::Cos(FMath::DegreesToRadians(25.f));
 
@@ -406,8 +427,43 @@ void ARLWeapon::StartReload()
 	ServerStartReload();
 }
 
+bool ARLWeapon::ConsumeServerShot(float Now)
+{
+	const float Interval = GetFireInterval();
+	ServerShotBudget = FMath::Min(2.f, ServerShotBudget + (Now - LastBudgetTime) / Interval);
+	LastBudgetTime = Now;
+	if (ServerShotBudget < 0.95f)
+	{
+		return false;
+	}
+	ServerShotBudget -= 1.f;
+	return true;
+}
+
+void ARLWeapon::RejectShot()
+{
+	const ARLCharacter* Char = GetOwnerCharacter();
+	if (Char && !Char->IsLocallyControlled())
+	{
+		ClientSyncAmmo(Ammo, Reserve);
+	}
+}
+
+void ARLWeapon::ClientSyncAmmo_Implementation(int32 InAmmo, int32 InReserve)
+{
+	Ammo = InAmmo;
+	Reserve = InReserve;
+}
+
 void ARLWeapon::ServerStartReload_Implementation()
 {
+	if (!bEquipped)
+	{
+		if (ARLCharacter* Char = GetOwnerCharacter())
+		{
+			Char->EquipWeaponAuthority(this);
+		}
+	}
 	if (bReloading || Ammo >= GetStats().MagazineSize || Reserve <= 0 || !bEquipped)
 	{
 		return;

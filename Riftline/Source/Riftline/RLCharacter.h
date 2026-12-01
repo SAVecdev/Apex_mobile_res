@@ -50,6 +50,10 @@ public:
 	void CycleWeapon();
 
 	virtual void Jump() override;
+	virtual void StopJumping() override;
+
+	/** Solo servidor: equipa esta arma si pertenece al personaje (corrige RPC llegadas en desorden). */
+	void EquipWeaponAuthority(const ARLWeapon* Weapon);
 
 	// --- Consultas ---
 	URLCharacterMovementComponent* GetRLMovement() const;

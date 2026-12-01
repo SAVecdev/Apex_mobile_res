@@ -242,7 +242,8 @@ void ARLCharacter::AddInputContextToPlayer()
 		{
 			BuildInputContext();
 		}
-		Subsystem->RemoveMappingContext(InputContext);
+		// Al reaparecer, el contexto del personaje anterior seguiria registrado y consumiria las teclas.
+		Subsystem->ClearAllMappings();
 		Subsystem->AddMappingContext(InputContext, 0);
 	}
 }
@@ -385,7 +386,35 @@ void ARLCharacter::Jump()
 	{
 		UnCrouch();
 	}
+	if (URLCharacterMovementComponent* Move = GetRLMovement())
+	{
+		Move->bWantsToClimb = true;
+	}
 	Super::Jump();
+}
+
+void ARLCharacter::StopJumping()
+{
+	if (URLCharacterMovementComponent* Move = GetRLMovement())
+	{
+		Move->bWantsToClimb = false;
+	}
+	Super::StopJumping();
+}
+
+void ARLCharacter::EquipWeaponAuthority(const ARLWeapon* Weapon)
+{
+	if (!HasAuthority() || !IsAlive())
+	{
+		return;
+	}
+	const int32 Slot = Weapons.IndexOfByKey(Weapon);
+	if (Slot != INDEX_NONE && Slot != CurrentWeaponSlot)
+	{
+		CurrentWeaponSlot = Slot;
+		bIsAiming = false;
+		UpdateWeaponVisibility();
+	}
 }
 
 bool ARLCharacter::CanJumpInternal_Implementation() const
@@ -548,7 +577,16 @@ bool ARLCharacter::IsAirborne() const
 
 void ARLCharacter::GetAimPoint(FVector& OutLocation, FRotator& OutRotation) const
 {
-	OutLocation = Camera->GetComponentLocation();
+	// El jugador local dispara desde su camara (interpolada). En el servidor la camara de un
+	// jugador remoto no se interpola, asi que el ojo se calcula desde la capsula y la postura.
+	if (IsLocallyControlled())
+	{
+		OutLocation = Camera->GetComponentLocation();
+	}
+	else
+	{
+		OutLocation = GetActorLocation() + FVector(0.f, 0.f, bIsCrouched ? CrouchedEyeZ : StandingEyeZ);
+	}
 	OutRotation = GetBaseAimRotation();
 }
 

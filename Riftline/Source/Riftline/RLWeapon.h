@@ -72,11 +72,20 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerStartReload();
 
+	/** El servidor rechazo un disparo: el cliente corrige la municion que habia predicho. */
+	UFUNCTION(Client, Reliable)
+	void ClientSyncAmmo(int32 InAmmo, int32 InReserve);
+
 private:
 	bool bEquipped = true;
 	bool bTriggerHeld = false;
 	float LastFireTime = -100.f;
-	float LastServerFireTime = -100.f;
+	/** Credito de disparos del servidor: se recarga a la cadencia del arma y admite rafagas cortas por jitter. */
+	float ServerShotBudget = 2.f;
+	float LastBudgetTime = -100.f;
+
+	bool ConsumeServerShot(float Now);
+	void RejectShot();
 	float Bloom = 0.f;
 	FTimerHandle AutoFireTimer;
 	FTimerHandle ReloadTimer;
