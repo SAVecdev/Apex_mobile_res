@@ -5,7 +5,8 @@ import unreal
 
 MATERIAL_FOLDER = "/Game/Materials"
 MODEL_ROOT = "/Game/Models"
-MODELS = ("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG", "SK_Recruit")
+COVER_MODELS = ("SM_CargoContainer", "SM_HazardBarrier", "SM_SupplyPod")
+MODELS = ("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG", "SK_Recruit", "SM_VoltPistol") + COVER_MODELS
 
 assets = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -155,7 +156,16 @@ def assign_material(mesh, instance):
             raise RuntimeError(f"Falta el slot 0 de {mesh.get_path_name()}")
         materials[0].set_editor_property("material_interface", instance)
         mesh.set_editor_property("materials", materials)
-    save(mesh)
+
+
+def set_box_collision(mesh):
+    # En modo commandlet el subsistema del editor no existe: usar la libreria clasica como respaldo.
+    # Objetos fijos de ~10k poligonos: la colision usa la propia malla (complex as simple).
+    # (add_simple_collisions no funciona en modo commandlet.)
+    body = mesh.get_editor_property("body_setup")
+    if body is None:
+        raise RuntimeError(f"{mesh.get_path_name()} no tiene BodySetup")
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
 
 
 def setup_model(name, material):
@@ -189,6 +199,9 @@ def setup_model(name, material):
     save(instance)
 
     assign_material(mesh, instance)
+    if name in COVER_MODELS:
+        set_box_collision(mesh)
+    save(mesh)
     unreal.log(f"RIFTLINE_TRIPO_MAT {name} OK")
 
 

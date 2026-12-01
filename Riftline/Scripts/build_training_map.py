@@ -39,6 +39,22 @@ def box(label, center, size, rotation=None, folder="Geometria"):
     return actor
 
 
+def prop(label, mesh_name, location, yaw, scale, folder):
+    path = f"/Game/Models/{mesh_name}/{mesh_name}"
+    assets = unreal.EditorAssetLibrary
+    mesh = assets.load_asset(path) if assets.does_asset_exist(path) else None
+    if not isinstance(mesh, unreal.StaticMesh):
+        unreal.log_warning(f"RIFTLINE_MAP {label}: falta la malla estatica {path}")
+        return None
+
+    actor = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*location), rot(yaw=yaw))
+    actor.set_actor_label(label)
+    actor.set_folder_path(folder)
+    actor.static_mesh_component.set_static_mesh(mesh)
+    actor.set_actor_scale3d(unreal.Vector(scale, scale, scale))
+    return actor
+
+
 def dummy(label, x, y, strafe=0.0):
     actor = eas.spawn_actor_from_class(DUMMY, unreal.Vector(x, y, 92.0), rot(yaw=180.0))
     actor.set_actor_label(label)
@@ -89,6 +105,22 @@ box("Cobertura_1", (1200, 600, 60), (60, 300, 120), folder="Linea de tiro")
 box("Cobertura_2", (1800, -700, 90), (60, 300, 180), folder="Linea de tiro")
 box("Cobertura_3", (2800, 0, 60), (60, 400, 120), folder="Linea de tiro")
 
+prop("Contenedor_1", "SM_CargoContainer", (2200, -1500, 0), 0, 5.5, "Linea de tiro")
+prop("Contenedor_2", "SM_CargoContainer", (2200, 1400, 0), 90, 5.5, "Linea de tiro")
+prop("Contenedor_Apilado", "SM_CargoContainer", (2200, -1500, 283), 0, 5.5, "Linea de tiro")
+for i, (location, yaw) in enumerate([
+    ((700, -900, 0), 15),
+    ((1150, 875, 0), 75),
+    ((1600, -425, 0), -30),
+    ((2050, 825, 0), 105),
+    ((2550, -850, 0), -60),
+    ((3000, 900, 0), 35),
+], start=1):
+    prop(f"Barrera_{i}", "SM_HazardBarrier", location, yaw, 1.4, "Linea de tiro")
+
+for i, location in enumerate([(-200, -600, 0), (-200, 600, 0), (900, 0, 0)], start=1):
+    prop(f"Suministros_{i}", "SM_SupplyPod", location, 0, 1.5, "Suministros")
+
 # --- Circuito de bordes (subir a salientes): alturas 100, 150, 200 cm y una de 300 para trepar ---
 for i, h in enumerate([100, 150, 200, 300]):
     box("Borde_%dcm" % h, (-200 + i * 450, -1800, h / 2.0), (300, 300, h), folder="Circuito de bordes")
@@ -110,15 +142,9 @@ for i in range(4):
     box("Pilar_%d" % (i + 1), (1500 + i * 380, 1600, 140), (220, 220, 280), folder="Parkour")
 
 # --- Expositor de armas (modelos de Tripo) sobre una mesa ---
-box("Mesa_Armas", (300, -250, 45), (120, 260, 90), folder="Expositor")
-for i, name in enumerate(("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG")):
-    mesh = unreal.EditorAssetLibrary.load_asset("/Game/Models/%s/%s" % (name, name))
-    if mesh:
-        shown = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(300, -350 + i * 100, 92), rot(yaw=90.0))
-        shown.set_actor_label("Expositor_" + name)
-        shown.set_folder_path("Expositor")
-        shown.static_mesh_component.set_static_mesh(mesh)
-        shown.set_actor_scale3d(unreal.Vector(0.6, 0.6, 0.6))
+box("Mesa_Armas", (300, -200, 45), (120, 360, 90), folder="Expositor")
+for i, name in enumerate(("SM_KestrelAR", "SM_AnvilSG", "SM_WaspSMG", "SM_VoltPistol")):
+    prop(f"Expositor_{name}", name, (300, -350 + i * 100, 92), 90, 0.6, "Expositor")
 
 # --- Maniqui: un personaje sin jugador para ver el modelo en tercera persona ---
 CHARACTER = unreal.load_class(None, "/Script/Riftline.RLCharacter")

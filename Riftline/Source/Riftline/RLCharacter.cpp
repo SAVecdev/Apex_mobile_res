@@ -196,6 +196,7 @@ void ARLCharacter::BuildInputContext()
 	Weapon1Action = MakeAction(TEXT("IA_Weapon1"), EInputActionValueType::Boolean);
 	Weapon2Action = MakeAction(TEXT("IA_Weapon2"), EInputActionValueType::Boolean);
 	Weapon3Action = MakeAction(TEXT("IA_Weapon3"), EInputActionValueType::Boolean);
+	Weapon4Action = MakeAction(TEXT("IA_Weapon4"), EInputActionValueType::Boolean);
 	CycleAction = MakeAction(TEXT("IA_CycleWeapon"), EInputActionValueType::Boolean);
 
 	InputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Riftline"));
@@ -237,6 +238,7 @@ void ARLCharacter::BuildInputContext()
 	InputContext->MapKey(Weapon1Action, EKeys::One);
 	InputContext->MapKey(Weapon2Action, EKeys::Two);
 	InputContext->MapKey(Weapon3Action, EKeys::Three);
+	InputContext->MapKey(Weapon4Action, EKeys::Four);
 	InputContext->MapKey(CycleAction, EKeys::MouseScrollUp);
 	InputContext->MapKey(CycleAction, EKeys::MouseScrollDown);
 	InputContext->MapKey(CycleAction, EKeys::Gamepad_FaceButton_Top);
@@ -300,6 +302,7 @@ void ARLCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	Input->BindAction(Weapon1Action, ETriggerEvent::Started, this, &ARLCharacter::OnWeapon1);
 	Input->BindAction(Weapon2Action, ETriggerEvent::Started, this, &ARLCharacter::OnWeapon2);
 	Input->BindAction(Weapon3Action, ETriggerEvent::Started, this, &ARLCharacter::OnWeapon3);
+	Input->BindAction(Weapon4Action, ETriggerEvent::Started, this, &ARLCharacter::OnWeapon4);
 	Input->BindAction(CycleAction, ETriggerEvent::Started, this, &ARLCharacter::CycleWeapon);
 }
 

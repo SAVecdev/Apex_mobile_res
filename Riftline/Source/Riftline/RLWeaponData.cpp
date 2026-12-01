@@ -87,6 +87,30 @@ namespace RLWeapons
 			Table.Add(W);
 		}
 
+		// 3: Pistola semiautomatica.
+		{
+			FRLWeaponStats W;
+			W.DisplayName = LOCTEXT("Volt", "VOLT P9");
+			W.Damage = 21.f;
+			W.HeadshotMultiplier = 2.f;
+			W.RoundsPerMinute = 400.f;
+			W.bAutomatic = false;
+			W.MagazineSize = 12;
+			W.StartingReserve = 72;
+			W.ReloadTime = 1.4f;
+			W.Range = 6000.f;
+			W.RecoilPattern.Emplace(0.05, 1.1);
+			W.RecoilRecoverySpeed = 18.f;
+			W.AdsRecoilMultiplier = 0.8f;
+			W.AdsFov = 78.f;
+			W.AccentColor = FLinearColor(0.9f, 0.15f, 0.6f);
+			W.MeshPath = TEXT("/Game/Models/SM_VoltPistol/SM_VoltPistol.SM_VoltPistol");
+			W.MeshScale = FVector(0.16f);
+			W.MeshOffset = FVector(0.f, 0.f, -5.9f);
+			W.MuzzleOffset = FVector(8.f, 0.f, 3.5f);
+			Table.Add(W);
+		}
+
 		return Table;
 	}
 

@@ -103,7 +103,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Riftline") float MouseSensitivity = 0.07f;
 	UPROPERTY(EditAnywhere, Category = "Riftline") float HipFov = 90.f;
 	/** Armas iniciales (indices de la tabla RLWeapons). */
-	UPROPERTY(EditAnywhere, Category = "Riftline") TArray<int32> StartingWeapons = { 0, 1, 2 };
+	UPROPERTY(EditAnywhere, Category = "Riftline") TArray<int32> StartingWeapons = { 0, 1, 2, 3 };
 
 	UPROPERTY(ReplicatedUsing = OnRep_Weapons) TArray<TObjectPtr<ARLWeapon>> Weapons;
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentWeaponSlot) int32 CurrentWeaponSlot = 0;
@@ -131,6 +131,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Weapon1Action;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Weapon2Action;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Weapon3Action;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> Weapon4Action;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> CycleAction;
 
 	TArray<FRLHitConfirm> RecentHits;
@@ -161,4 +162,5 @@ private:
 	void OnWeapon1() { EquipWeapon(0); }
 	void OnWeapon2() { EquipWeapon(1); }
 	void OnWeapon3() { EquipWeapon(2); }
+	void OnWeapon4() { EquipWeapon(3); }
 };
