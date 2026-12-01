@@ -214,7 +214,10 @@ void ARLHUD::DrawWeaponInfo(const ARLCharacter* Char)
 	}
 	UFont* Font = GEngine->GetLargeFont();
 	const float Right = Canvas->ClipX - 40.f * Scale;
-	const float Y = Canvas->ClipY - 150.f * Scale;
+	// Con controles tactiles la esquina inferior derecha esta ocupada por los botones.
+	const ARLPlayerController* PC = Cast<ARLPlayerController>(PlayerOwner);
+	const bool bTouch = PC && PC->IsTouchUIEnabled();
+	const float Y = bTouch ? 40.f * Scale : Canvas->ClipY - 150.f * Scale;
 
 	const FString Ammo = FString::Printf(TEXT("%d / %d"), Weapon->GetAmmo(), Weapon->GetReserve());
 	float W = 0.f;

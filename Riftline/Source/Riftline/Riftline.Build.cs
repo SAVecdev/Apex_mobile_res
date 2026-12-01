@@ -13,7 +13,8 @@ public class Riftline : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
-			"NetCore"
+			"NetCore",
+			"RenderCore"
 		});
 	}
 }

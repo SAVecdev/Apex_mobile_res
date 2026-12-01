@@ -1,4 +1,5 @@
 #include "RLShotFx.h"
+#include "RLVisuals.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -28,10 +29,7 @@ ARLShotFx::ARLShotFx()
 void ARLShotFx::SetupVisual(const FVector& Scale, const FLinearColor& Color)
 {
 	Mesh->SetWorldScale3D(Scale);
-	if (UMaterialInstanceDynamic* Mid = Mesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), Color);
-	}
+	RLVisuals::PaintEmissive(Mesh, Color);
 }
 
 void ARLShotFx::SpawnShot(UWorld* World, const FVector& Start, const FVector& End, bool bImpact, const FLinearColor& Color)

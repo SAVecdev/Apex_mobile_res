@@ -4,6 +4,7 @@
 #include "RLCharacter.h"
 #include "RLHealthComponent.h"
 #include "RLShotFx.h"
+#include "RLVisuals.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -93,6 +94,8 @@ void ARLWeapon::AttachToOwner()
 		if (USceneComponent* Anchor = Char->GetViewmodelRoot())
 		{
 			AttachToComponent(Anchor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			// Modelo en primera persona compacto (las piezas se definen a escala 1).
+			Root->SetRelativeScale3D(FVector(0.45f));
 		}
 	}
 }
@@ -123,17 +126,10 @@ void ARLWeapon::ApplyVisuals()
 	Muzzle->SetRelativeLocation(FVector(BodyFront + BarrelHalf * 2.f, 0.f, 2.f));
 
 	const FRLWeaponStats& Stats = GetStats();
-	auto Tint = [](UStaticMeshComponent* Part, const FLinearColor& Color)
-	{
-		if (UMaterialInstanceDynamic* Mid = Part->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		}
-	};
-	Tint(BodyMesh, Stats.BodyColor);
-	Tint(BarrelMesh, Stats.BodyColor * 0.6f);
-	Tint(MagMesh, Stats.AccentColor);
-	Tint(SightMesh, Stats.AccentColor);
+	RLVisuals::Paint(BodyMesh, Stats.BodyColor);
+	RLVisuals::Paint(BarrelMesh, Stats.BodyColor * 0.6f);
+	RLVisuals::Paint(MagMesh, Stats.AccentColor);
+	RLVisuals::Paint(SightMesh, Stats.AccentColor);
 }
 
 void ARLWeapon::OnRep_WeaponIndex()

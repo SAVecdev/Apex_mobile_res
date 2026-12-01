@@ -4,6 +4,7 @@
 #include "RLCharacterMovementComponent.h"
 #include "RLGameMode.h"
 #include "RLHealthComponent.h"
+#include "RLVisuals.h"
 #include "RLWeapon.h"
 
 #include "Camera/CameraComponent.h"
@@ -27,9 +28,10 @@ namespace
 	constexpr float StandingHalfHeight = 88.f;
 	constexpr float StandingEyeZ = 68.f;
 	constexpr float CrouchedEyeZ = 34.f;
-	const FVector HipViewmodel(32.f, 14.f, -15.f);
-	const FVector AdsViewmodel(24.f, 0.f, -8.5f);
-	const FVector SprintViewmodel(26.f, 10.f, -21.f);
+	// El arma se dibuja a escala 0.45 (ver ARLWeapon::AttachToOwner); la mira queda ~3.4 cm sobre su raiz.
+	const FVector HipViewmodel(40.f, 14.f, -14.f);
+	const FVector AdsViewmodel(32.f, 0.f, -3.8f);
+	const FVector SprintViewmodel(36.f, 10.f, -18.f);
 
 	void MakeHitboxOnly(UStaticMeshComponent* Mesh)
 	{
@@ -116,15 +118,8 @@ void ARLCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	auto Tint = [](UStaticMeshComponent* Mesh, const FLinearColor& Color)
-	{
-		if (UMaterialInstanceDynamic* Mid = Mesh->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		}
-	};
-	Tint(BodyMesh, FLinearColor(0.85f, 0.32f, 0.12f));
-	Tint(HeadMesh, FLinearColor(0.9f, 0.75f, 0.6f));
+	RLVisuals::Paint(BodyMesh, FLinearColor(0.85f, 0.32f, 0.12f));
+	RLVisuals::Paint(HeadMesh, FLinearColor(0.9f, 0.75f, 0.6f));
 
 	if (HasAuthority())
 	{

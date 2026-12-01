@@ -1,6 +1,7 @@
 #include "RLTargetDummy.h"
 
 #include "RLHealthComponent.h"
+#include "RLVisuals.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -61,14 +62,8 @@ void ARLTargetDummy::BeginPlay()
 	Super::BeginPlay();
 	Origin = GetActorLocation();
 
-	if (UMaterialInstanceDynamic* Mid = BodyMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.75f, 0.72f, 0.65f));
-	}
-	if (UMaterialInstanceDynamic* Mid = HeadMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.85f, 0.2f, 0.15f));
-	}
+	RLVisuals::Paint(BodyMesh, FLinearColor(0.75f, 0.72f, 0.65f));
+	RLVisuals::Paint(HeadMesh, FLinearColor(0.85f, 0.2f, 0.15f));
 
 	if (HasAuthority())
 	{
