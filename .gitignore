@@ -28,3 +28,6 @@ Packaged/
 # Datos extraidos del juego original: nunca se suben (privados y de terceros)
 archivos del juego original/
 .claude/codex_review.log
+
+# Assets extraidos del juego original (EA/Respawn): nunca se suben ni se integran
+assets/
