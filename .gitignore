@@ -1,0 +1,29 @@
+# Unreal Engine
+Riftline/Binaries/
+Riftline/Intermediate/
+Riftline/Saved/
+Riftline/DerivedDataCache/
+Riftline/Build/
+Riftline/Plugins/*/Binaries/
+Riftline/Plugins/*/Intermediate/
+Riftline/.vs/
+Riftline/*.sln
+Riftline/*.slnx
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.xcworkspace
+
+# Paquetes generados
+Packaged/
+*.apk
+*.aab
+*.obb
+
+# Herramientas locales
+.claude/codex_last.log
+.claude/settings.local.json
+
+# Datos extraidos del juego original: nunca se suben (privados y de terceros)
+archivos del juego original/
